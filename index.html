@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>探隙 GapScout · 研究缺口与选题评估</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo">探隙 <span>GapScout</span></div>
+  <span class="badge">MVP 0.1.0</span>
+  <div class="spacer"></div>
+  <button class="btn small" id="themeBtn" title="切换深色/浅色">🌓 深色</button>
+</header>
+
+<div class="wrap">
+
+<!-- 屏1：输入页 -->
+<section class="screen active" id="screen-input">
+  <div class="card">
+    <h1>输入研究方向，3 分钟找到「哪里还能做」</h1>
+    <p class="sub">面向研究生的研究缺口识别与选题可行性评估 · 本地运行 · 免费 · 不收集你的数据</p>
+    <textarea id="topicInput" maxlength="500" placeholder="输入关键词或一句研究问题，例如：大模型幻觉检测；或：图神经网络的可解释性目前有哪些未解决的问题？"></textarea>
+    <div class="charcount" id="charCount">0 / 500</div>
+    <div class="field-err" id="fieldErr"></div>
+    <div class="examples">
+      <span class="lbl">试试示例：</span>
+      <button class="btn small" data-ex="大模型幻觉检测">大模型幻觉检测</button>
+      <button class="btn small" data-ex="图神经网络可解释性">图神经网络可解释性</button>
+      <button class="btn small" data-ex="联邦学习隐私保护">联邦学习隐私保护</button>
+    </div>
+    <details>
+      <summary>高级选项（默认值即为推荐配置）</summary>
+      <div class="formgrid">
+        <div class="field"><label>时间范围</label>
+          <select id="optYears"><option value="近 5 年" selected>近 5 年</option><option value="近 10 年">近 10 年</option><option value="不限">不限</option></select>
+        </div>
+        <div class="field"><label>深度分析篇数</label>
+          <select id="optCount"><option value="10">10 篇（最快）</option><option value="20">20 篇</option><option value="30" selected>30 篇（推荐）</option><option value="50">50 篇（最全）</option></select>
+        </div>
+        <div class="field"><label>学科过滤</label>
+          <select id="optField"><option selected>不限</option><option>计算机科学</option><option>生物医学</option><option>物理学</option><option>社会科学</option><option>其它</option></select>
+        </div>
+        <div class="field"><label>创新性权重（0.1–0.5）</label>
+          <input type="number" id="optWeight" min="0.1" max="0.5" step="0.05" value="0.3">
+          <div class="hint">导师关注创新性，默认置顶加权 0.3</div>
+        </div>
+      </div>
+    </details>
+    <div class="startrow">
+      <button class="btn primary" id="btnStart" style="padding:12px 34px;font-size:16px">开始分析</button>
+      <span class="trust">预计 1–3 分钟 · 未配置 API Key 时自动使用演示模式（数据为演示数据）</span>
+    </div>
+  </div>
+</section>
+
+<!-- 屏2：等待页 -->
+<section class="screen" id="screen-wait">
+  <div class="card">
+    <h2>正在分析「<span id="waitTopic"></span>」</h2>
+    <div class="stepper">
+      <div class="step" id="st1">检索文献</div>
+      <div class="step" id="st2">分析第 <span id="st2n">0</span>/<span id="st2total">-</span> 篇</div>
+      <div class="step" id="st3">识别研究缺口</div>
+      <div class="step" id="st4">生成报告</div>
+    </div>
+    <div class="pbar"><i id="pbarFill"></i></div>
+    <div class="midline" id="midline">正在准备…</div>
+    <div class="comfort">免费 · 本地运行 · 可放心等待，无需保持页面在顶部</div>
+    <button class="btn" id="btnCancel">取消分析</button>
+  </div>
+</section>
+
+<!-- 屏3：结果页 -->
+<section class="screen" id="screen-result">
+  <div class="topbar">
+    <span class="topic-chip" id="resTopic"></span>
+    <span class="badge" id="resBadge" style="display:none"></span>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn small" id="btnNewTopic">换主题再试</button>
+    <button class="btn small primary" id="btnExportMD">导出 Markdown</button>
+    <button class="btn small primary" id="btnExportWord">导出 Word</button>
+  </div>
+
+  <div class="tldr" id="tldrBox"></div>
+
+  <div class="card">
+    <h2>可视化概览</h2>
+    <div class="tabs">
+      <button class="tab on" data-tab="tabCluster">主题聚类</button>
+      <button class="tab" data-tab="tabCards">缺口卡片墙</button>
+      <button class="tab" data-tab="tabTrend">发文趋势</button>
+    </div>
+    <div class="tabpanel on" id="tabCluster"><div class="vizbox"><svg id="clusterSvg" viewBox="0 0 640 340" role="img" aria-label="主题聚类气泡图"></svg>
+      <div class="legend" id="clusterLegend"></div></div></div>
+    <div class="tabpanel" id="tabCards"><div class="gapcards" id="gapCards"></div></div>
+    <div class="tabpanel" id="tabTrend"><div class="vizbox"><svg id="trendSvg" viewBox="0 0 640 300" role="img" aria-label="发文量趋势柱状图"></svg>
+      <div class="legend">单系列：发文量（篇/年）</div></div></div>
+  </div>
+
+  <div class="card"><h2>领域概览</h2><div id="overviewText"></div>
+    <div class="termrow">
+      <div class="term"><b>研究缺口</b>这个领域里还没人好好做、或做得有争议的地方。</div>
+      <div class="term"><b>可行性评估</b>从创新性、工作量、数据可得性、技术门槛、发表潜力 5 个维度判断值不值得做。</div>
+      <div class="term"><b>证据链</b>每条结论都挂上支撑它的文献，点开可核对原文摘要。</div>
+    </div>
+  </div>
+
+  <div class="card"><h2>研究缺口清单</h2><div id="gapsList"></div></div>
+
+  <div class="card"><h2>候选选题方向与可行性评估</h2><div id="topicsList"></div></div>
+
+  <div class="card">
+    <h2>文献明细 <span class="mini-note" id="paperCount"></span></h2>
+    <div class="mini-note" style="margin-bottom:6px">勾选「剔除」并点击「重新分析」，报告会基于剩余文献更新；每篇可展开查看四要素与摘要。</div>
+    <div id="paperList"></div>
+    <div class="addpanel">
+      <b style="font-size:13px">补充文献（可选）</b>
+      <div class="row" style="margin-top:8px">
+        <textarea id="addText" placeholder="粘贴标题或 DOI 清单，每行一条"></textarea>
+        <div class="filezone">
+          <button class="btn small" id="btnPickFile">选择自备文件</button>
+          <input type="file" id="fileInput" multiple style="display:none">
+          <span class="hint">仅列出文件清单，不解析正文</span>
+        </div>
+      </div>
+      <div style="margin-top:8px"><button class="btn small" id="btnAddPapers">添加到分析</button></div>
+    </div>
+    <div class="actionrow">
+      <button class="btn primary" id="btnRerun">重新分析（应用剔除与补充）</button>
+      <span class="hint" id="rerunNote"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>本次检索说明（透明窗）</h2>
+    <div id="transBox"></div>
+  </div>
+
+  <div class="card">
+    <h2>下一步</h2>
+    <div class="actionrow">
+      <button class="btn primary" id="btnExportMD2">导出报告</button>
+      <button class="btn" id="btnMeetAdvisor">带报告找导师讨论</button>
+      <button class="btn" id="btnNewTopic2">换主题再试</button>
+    </div>
+    <div class="disclaimer" id="disclaimerBox"></div>
+  </div>
+</section>
+
+<!-- 屏4：错误页 -->
+<section class="screen" id="screen-error">
+  <div class="errpanel card">
+    <div class="ico">⚠️</div>
+    <h2 id="errTitle">分析没有完成</h2>
+    <p id="errDesc"></p>
+    <div class="btns">
+      <button class="btn primary" id="btnErrRetry">重试</button>
+      <button class="btn" id="btnErrBack">返回修改输入</button>
+    </div>
+  </div>
+</section>
+
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
